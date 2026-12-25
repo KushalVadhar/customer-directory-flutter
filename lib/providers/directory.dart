@@ -19,6 +19,8 @@ class Directory extends ChangeNotifier {
   bool get cached => _cached;
   String? _error;
   String? get error => _error;
+  int total = 0;
+  bool get pageError => _error != null && _retryPage;
   bool _retryPage = false;
 
   void search(String input) {
@@ -28,6 +30,7 @@ class Directory extends ChangeNotifier {
     _generation++;
     _query = value;
     _items = const [];
+    total = 0;
     _cached = _more = false;
     _busy = true;
     _error = null;
@@ -67,6 +70,8 @@ class Directory extends ChangeNotifier {
         for (final c in page.items) c.id: c,
       };
       _items = List.unmodifiable(byId.values);
+      total = page.cached ? _items.length : page.total;
+      _retryPage = false;
       _offset = start + page.items.length;
       _cached = page.cached;
       _more = !_cached && page.items.isNotEmpty && _offset < page.total;

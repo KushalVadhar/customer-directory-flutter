@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../providers/directory.dart';
 import '../widgets/customer_tile.dart';
+
+import '../widgets/palette.dart';
 
 class DirectoryScreen extends StatefulWidget {
   const DirectoryScreen({super.key});
@@ -32,7 +35,13 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
     final colors = theme.colorScheme;
     final empty = state.items.isEmpty;
     return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 0,
+        backgroundColor: ink,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+      ),
       body: SafeArea(
+        top: false,
         child: Align(
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
@@ -49,26 +58,61 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                 },
                 child: CustomScrollView(
                   controller: scroll,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
                     SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 26, 20, 16),
-                        child: Row(
+                      child: Container(
+                        color: ink,
+                        padding: const EdgeInsets.fromLTRB(22, 20, 16, 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                'Customers',
-                                style: theme.textTheme.headlineMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -1,
+                            const Row(
+                              children: [
+                                Icon(
+                                  Icons.contacts_rounded,
+                                  color: mint,
+                                  size: 19,
                                 ),
-                              ),
+                                SizedBox(width: 8),
+                                Text(
+                                  'DIRECTORY',
+                                  style: TextStyle(
+                                    color: mint,
+                                    letterSpacing: 2.4,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
                             ),
-                            IconButton.filledTonal(
-                              tooltip: 'Refresh',
-                              onPressed: state.busy ? null : state.refresh,
-                              icon: const Icon(Icons.refresh),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Customers',
+                                    style: theme.textTheme.headlineLarge
+                                        ?.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -1,
+                                        ),
+                                  ),
+                                ),
+                                IconButton.filled(
+                                  tooltip: 'Refresh',
+                                  style: IconButton.styleFrom(
+                                    backgroundColor: Colors.white12,
+                                    foregroundColor: Colors.white,
+                                    disabledForegroundColor: Colors.white54,
+                                  ),
+                                  onPressed: state.busy ? null : state.refresh,
+                                  icon: const Icon(Icons.refresh_rounded),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -95,7 +139,9 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                                     icon: const Icon(Icons.close),
                                   ),
                             filled: true,
-                            fillColor: colors.surface,
+                            fillColor: theme.brightness == Brightness.dark
+                                ? const Color(0xff323860)
+                                : colors.surface,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(18),
                               borderSide: BorderSide.none,
@@ -104,7 +150,8 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                         ),
                       ),
                     ),
-                    if (state.cached || (empty && state.error != null))
+                    if (state.cached ||
+                        (state.error != null && !state.pageError))
                       SliverToBoxAdapter(
                         child: _Notice(
                           state.error ?? 'Offline • Showing saved customers',
@@ -143,6 +190,33 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                         ),
                       ),
                     if (!empty) ...[
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(22, 18, 22, 7),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  state.cached
+                                      ? 'Saved customers'
+                                      : state.query.isEmpty
+                                      ? 'All customers'
+                                      : 'Search results',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${state.items.length} of ${state.total}',
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                       SliverLayoutBuilder(
                         builder: (context, constraints) {
                           final columns = constraints.crossAxisExtent >= 740
@@ -184,7 +258,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                           child: Center(
                             child: state.busy
                                 ? const CircularProgressIndicator()
-                                : state.error != null && !state.cached
+                                : state.pageError
                                 ? _Notice(state.error!, state.retry)
                                 : state.hasMore
                                 ? TextButton(
@@ -213,7 +287,7 @@ class _Notice extends StatelessWidget {
   final VoidCallback retry;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 20),
+    padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
     child: Row(
       children: [
         Expanded(child: Text(message)),
@@ -227,7 +301,7 @@ class _SearchHeader extends SliverPersistentHeaderDelegate {
   const _SearchHeader(this.field);
   final Widget field;
   @override
-  double get minExtent => 80;
+  double get minExtent => 88;
   @override
   double get maxExtent => minExtent;
   @override
@@ -235,8 +309,11 @@ class _SearchHeader extends SliverPersistentHeaderDelegate {
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
-  ) => ColoredBox(
-    color: Theme.of(context).scaffoldBackgroundColor,
+  ) => Container(
+    decoration: const BoxDecoration(
+      color: ink,
+      borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
+    ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
       child: Center(child: field),

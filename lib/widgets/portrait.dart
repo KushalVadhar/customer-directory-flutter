@@ -18,12 +18,22 @@ class Portrait extends StatelessWidget {
     );
     return ExcludeSemantics(
       child: CircleAvatar(
+        backgroundColor: const [
+          Color(0xffffe6bb),
+          Color(0xffe2deff),
+          Color(0xffc6f1eb),
+          Color(0xffffdce6),
+          Color(0xffd8eaff),
+        ][customer.id % 5],
+        foregroundColor: const Color(0xff23294a),
         radius: size / 2,
         child: ClipOval(
           child: customer.photo.isEmpty
               ? initials
               : Image.network(
                   customer.photo,
+                  frameBuilder: (_, child, frame, _) =>
+                      frame == null ? initials : child,
                   width: size,
                   height: size,
                   fit: BoxFit.cover,

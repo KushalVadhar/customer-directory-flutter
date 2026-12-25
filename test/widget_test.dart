@@ -164,6 +164,32 @@ void main() {
     expect(directory.items, [person]);
   });
 
+  testWidgets('refresh failure keeps the list and offers retry above it', (
+    tester,
+  ) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      DirectoryApp(
+        FakeSource((_, _) async {
+          if (++calls == 2) throw Exception();
+          return first;
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 2'), findsOneWidget);
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('Retry')).dy,
+      lessThan(tester.getTopLeft(find.text(person.name)).dy),
+    );
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsNothing);
+    expect(calls, 3);
+  });
+
   testWidgets(
     'retry recovers and opens the selected customer on a small screen',
     (tester) async {
@@ -184,7 +210,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(person.name));
       await tester.pumpAndSettle();
-      expect(find.text('Sales Manager'), findsOneWidget);
+      expect(find.text('Sales Manager'), findsNWidgets(2));
+      expect(find.byTooltip('Copy Phone'), findsOneWidget);
       expect(find.text('Phoenix'), findsOneWidget);
       expect(find.text('123'), findsOneWidget);
       await tester.pageBack();

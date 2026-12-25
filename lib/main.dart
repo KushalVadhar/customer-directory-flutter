@@ -22,15 +22,27 @@ class DirectoryApp extends StatelessWidget {
   const DirectoryApp(this.source, {super.key});
   final CustomerSource source;
   ThemeData theme(Brightness brightness) {
-    final colors = ColorScheme.fromSeed(
-      seedColor: const Color(0xff006958),
-      brightness: brightness,
-    );
+    final colors =
+        ColorScheme.fromSeed(
+          seedColor: const Color(0xff5147d9),
+          brightness: brightness,
+        ).copyWith(
+          surface: brightness == Brightness.light
+              ? Colors.white
+              : const Color(0xff1c2235),
+          primary: brightness == Brightness.light
+              ? const Color(0xff5046c7)
+              : const Color(0xffbdb8ff),
+        );
     return ThemeData(
       colorScheme: colors,
-      scaffoldBackgroundColor: colors.surfaceContainerLow,
+      scaffoldBackgroundColor: brightness == Brightness.light
+          ? const Color(0xfff2f4fa)
+          : const Color(0xff101421),
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.surfaceContainerLow,
+        backgroundColor: brightness == Brightness.light
+            ? const Color(0xfff2f4fa)
+            : const Color(0xff101421),
         scrolledUnderElevation: 0,
       ),
     );

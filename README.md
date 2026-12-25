@@ -4,6 +4,14 @@ A Flutter directory for browsing DummyJSON customers. Scroll for the next 20 rec
 
 [Download the Android demo](https://github.com/KushalVadhar/customer-directory-flutter/releases/latest/download/CustomerDirectory.apk)
 
+## Pixel 9a emulator
+
+| Directory | Profile | Search in dark mode |
+| :---: | :---: | :---: |
+| ![First 20 of 208 customers](screenshots/directory.png) | ![Contact and employment details for Emily Johnson](screenshots/profile.png) | ![Three matches for John](screenshots/search.png) |
+
+Captured on Android with live DummyJSON data. Tap a copy icon to copy a single profile field or select text to copy part of an address.
+
 ## Run locally
 
 Use Flutter 3.44.0 (Dart 3.12) and an Android SDK with a connected phone or emulator. Run `flutter doctor` to check the toolchain. No API key is needed.
@@ -28,7 +36,7 @@ The APK is in `build/app/outputs/flutter-apk/app-release.apk`. This is a review 
 ## How the app works
 
 - **Service** — `CustomerService` injects an HTTP client and preferences store. It requests only the fields needed by the two screens from [DummyJSON](https://dummyjson.com/users), with a 12-second timeout. The model flattens nested company and address data.
-- **State** — Provider owns the `Directory` ChangeNotifier. Search waits 350 ms after typing stops. Each new query or refresh invalidates older requests so late responses cannot replace current results. Pagination advances by the number of rows received and merges by ID. A failed page keeps the current list and retries the same offset.
+- **State** — Provider keeps pagination and search in one testable object shared by the directory widgets. It owns the `Directory` ChangeNotifier. Search waits 350 ms after typing stops. Each new query or refresh invalidates older requests so late responses cannot replace current results. Pagination advances by the number of rows received and merges by ID. A failed page keeps the current list and retries the same offset.
 - **UI** — The directory uses a pinned search field and lazy rows, switching to two columns at 740 logical pixels. A button provides an alternative to automatic pagination. The detail route receives the selected immutable customer directly, avoiding another network request. Colors follow the system theme.
 - **Tests** — Mock HTTP responses, in-memory storage and a fake source isolate network and platform dependencies. Tests cover request encoding, model mapping, cache isolation, pagination retry, stale responses, debounce, empty results, navigation and error recovery.
 
