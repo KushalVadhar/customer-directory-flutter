@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:customer_directory/main.dart';
+import 'package:customer_directory/providers/preferences.dart';
 import 'package:customer_directory/models/customer.dart';
 import 'package:customer_directory/providers/directory.dart';
 import 'package:customer_directory/services/customer_service.dart';
@@ -42,6 +43,103 @@ class MemoryStorage extends Fake implements SharedPreferencesAsync {
 }
 
 void main() {
+  testWidgets(
+    'reconnecting replaces stale avatar widgets and restores pagination',
+    (tester) async {
+      var online = false;
+      await tester.pumpWidget(
+        DirectoryApp(
+          FakeSource(
+            (_, _) async =>
+                online ? first : const CustomerPage([person], 2, cached: true),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 1'), findsOneWidget);
+      final before = tester.element(find.byType(CircleAvatar));
+      online = true;
+      await tester.tap(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 2'), findsOneWidget);
+      expect(find.text('Load more'), findsOneWidget);
+      expect(tester.element(find.byType(CircleAvatar)), isNot(same(before)));
+    },
+  );
+
+  test('favorites and appearance survive restart and rapid changes', () async {
+    final store = MemoryStorage();
+    final p = Preferences(store);
+    await Future.wait([
+      p.toggle(person),
+      p.toggle(person),
+      p.toggle(person),
+      p.setMode(ThemeMode.dark),
+    ]);
+    final restored = Preferences(store);
+    await restored.restore();
+    expect(restored.mode, ThemeMode.dark);
+    expect(restored.matching(' DOOL ').single.address, 'Phoenix');
+    expect(restored.matching('emily').single.title, 'Sales Manager');
+    await restored.toggle(person);
+    final reopened = Preferences(store);
+    await reopened.restore();
+    expect(reopened.contains(person.id), isFalse);
+  });
+
+  testWidgets('search favorites offline and remove from the profile', (
+    tester,
+  ) async {
+    final prefs = Preferences();
+    await prefs.toggle(person);
+    await tester.pumpWidget(
+      DirectoryApp(
+        FakeSource((_, _) async => throw Exception()),
+        preferences: prefs,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Favorites'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'xyz');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching favorites'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'doo');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(person.name));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Remove from favorites'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('No matching favorites'), findsOneWidget);
+  });
+
+  testWidgets('switching theme preserves search results', (tester) async {
+    final queries = <String>[];
+    await tester.pumpWidget(
+      DirectoryApp(
+        FakeSource((q, _) async {
+          queries.add(q);
+          return first;
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Emily');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.widgetWithText(CheckedPopupMenuItem<ThemeMode>, 'Dark'),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text(person.name))).brightness,
+      Brightness.dark,
+    );
+    expect(queries, ['', 'Emily']);
+  });
   testWidgets('scrolling fetches page two and pulling refreshes page one', (
     tester,
   ) async {

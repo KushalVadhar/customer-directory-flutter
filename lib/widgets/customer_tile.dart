@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/customer.dart';
 import '../screens/customer_screen.dart';
 import 'portrait.dart';
+import 'favorite_button.dart';
 
 class CustomerTile extends StatelessWidget {
   const CustomerTile(this.customer, {super.key});
@@ -24,7 +25,7 @@ class CustomerTile extends StatelessWidget {
           context,
         ).push(MaterialPageRoute<void>(builder: (_) => CustomerScreen(c))),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.fromLTRB(14, 15, 4, 15),
           child: Row(
             children: [
               Hero(tag: c.id, child: Portrait(c, size: 56)),
@@ -37,6 +38,8 @@ class CustomerTile extends StatelessWidget {
                     Text(
                       c.name,
                       style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 17,
+                        letterSpacing: -.25,
                         fontWeight: FontWeight.w700,
                       ),
                       maxLines: 1,
@@ -75,10 +78,7 @@ class CustomerTile extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: theme.colorScheme.outline,
-              ),
+              FavoriteButton(c),
             ],
           ),
         ),

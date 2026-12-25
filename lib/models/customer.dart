@@ -14,6 +14,27 @@ class Customer {
   final int id;
   final String name, email, photo, phone, address, company, title;
 
+  Json snapshot() => {
+    'id': id,
+    'name': name,
+    'email': email,
+    'photo': photo,
+    'phone': phone,
+    'address': address,
+    'company': company,
+    'title': title,
+  };
+  factory Customer.fromSnapshot(Json data) => Customer(
+    data['id'],
+    data['name'],
+    data['email'],
+    data['photo'],
+    data['phone'],
+    data['address'],
+    data['company'],
+    data['title'],
+  );
+
   factory Customer.fromJson(Json data) {
     final company = data['company'] as Json? ?? {};
     final address = data['address'] as Json? ?? {};

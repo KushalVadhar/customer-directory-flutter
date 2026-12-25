@@ -5,6 +5,9 @@ import '../providers/directory.dart';
 import '../widgets/customer_tile.dart';
 
 import '../widgets/palette.dart';
+import '../providers/preferences.dart';
+import '../widgets/favorite_button.dart';
+import 'favorites_screen.dart';
 
 class DirectoryScreen extends StatefulWidget {
   const DirectoryScreen({super.key});
@@ -37,6 +40,9 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 0,
+        flexibleSpace: const DecoratedBox(
+          decoration: BoxDecoration(gradient: tide),
+        ),
         backgroundColor: ink,
         systemOverlayStyle: SystemUiOverlayStyle.light,
       ),
@@ -62,62 +68,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                       ScrollViewKeyboardDismissBehavior.onDrag,
                   physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
-                    SliverToBoxAdapter(
-                      child: Container(
-                        color: ink,
-                        padding: const EdgeInsets.fromLTRB(22, 20, 16, 4),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
-                              children: [
-                                Icon(
-                                  Icons.contacts_rounded,
-                                  color: mint,
-                                  size: 19,
-                                ),
-                                SizedBox(width: 8),
-                                Text(
-                                  'DIRECTORY',
-                                  style: TextStyle(
-                                    color: mint,
-                                    letterSpacing: 2.4,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Customers',
-                                    style: theme.textTheme.headlineLarge
-                                        ?.copyWith(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -1,
-                                        ),
-                                  ),
-                                ),
-                                IconButton.filled(
-                                  tooltip: 'Refresh',
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: Colors.white12,
-                                    foregroundColor: Colors.white,
-                                    disabledForegroundColor: Colors.white54,
-                                  ),
-                                  onPressed: state.busy ? null : state.refresh,
-                                  icon: const Icon(Icons.refresh_rounded),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    _DirectoryHeader(state),
                     SliverPersistentHeader(
                       pinned: true,
                       delegate: _SearchHeader(
@@ -140,7 +91,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                                   ),
                             filled: true,
                             fillColor: theme.brightness == Brightness.dark
-                                ? const Color(0xff323860)
+                                ? const Color(0xff1a393b)
                                 : colors.surface,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(18),
@@ -150,6 +101,7 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                         ),
                       ),
                     ),
+                    _ResultsBar(state),
                     if (state.cached ||
                         (state.error != null && !state.pageError))
                       SliverToBoxAdapter(
@@ -190,39 +142,14 @@ class _DirectoryScreenState extends State<DirectoryScreen> {
                         ),
                       ),
                     if (!empty) ...[
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(22, 18, 22, 7),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  state.cached
-                                      ? 'Saved customers'
-                                      : state.query.isEmpty
-                                      ? 'All customers'
-                                      : 'Search results',
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                '${state.items.length} of ${state.total}',
-                                style: theme.textTheme.labelLarge?.copyWith(
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
                       SliverLayoutBuilder(
                         builder: (context, constraints) {
                           final columns = constraints.crossAxisExtent >= 740
                               ? 2
                               : 1;
                           return SliverList.builder(
+                            // Recreate failed image streams when reconnecting.
+                            key: ValueKey(state.cached),
                             itemCount: (state.items.length / columns).ceil(),
                             itemBuilder: (context, index) => Padding(
                               padding: const EdgeInsets.symmetric(
@@ -311,7 +238,7 @@ class _SearchHeader extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) => Container(
     decoration: const BoxDecoration(
-      color: ink,
+      gradient: tide,
       borderRadius: BorderRadius.vertical(bottom: Radius.circular(26)),
     ),
     child: Padding(
@@ -321,4 +248,156 @@ class _SearchHeader extends SliverPersistentHeaderDelegate {
   );
   @override
   bool shouldRebuild(_SearchHeader oldDelegate) => field != oldDelegate.field;
+}
+
+class _ResultsBar extends StatelessWidget {
+  const _ResultsBar(this.state);
+  final Directory state;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final empty = state.items.isEmpty;
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 18, 8),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    state.cached
+                        ? 'Offline copy'
+                        : state.query.isEmpty
+                        ? 'All customers'
+                        : 'Search results',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (!empty)
+                    Text(
+                      '${state.items.length} of ${state.total}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.brightness == Brightness.dark
+                    ? const Color(0xff42341d)
+                    : const Color(0xffffedc5),
+                foregroundColor: theme.brightness == Brightness.dark
+                    ? gold
+                    : const Color(0xff764300),
+              ),
+              onPressed: () {
+                FocusScope.of(context).unfocus();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => const FavoritesScreen(),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.star_rounded, size: 20),
+              label: const Text('Favorites'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DirectoryHeader extends StatelessWidget {
+  const _DirectoryHeader(this.state);
+  final Directory state;
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return SliverToBoxAdapter(
+      child: DecoratedBox(
+        decoration: const BoxDecoration(gradient: tide),
+        child: ClipRect(
+          child: CustomPaint(
+            painter: const Waves(),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.contacts_rounded, color: mint, size: 21),
+                      const SizedBox(width: 9),
+                      const Expanded(
+                        child: Text(
+                          'DIRECTORY',
+                          style: TextStyle(
+                            color: mint,
+                            letterSpacing: 2.4,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      PopupMenuButton<ThemeMode>(
+                        tooltip: 'Appearance',
+                        icon: const Icon(
+                          Icons.contrast_rounded,
+                          color: Colors.white,
+                        ),
+                        onSelected: (mode) async {
+                          final ok = await context.read<Preferences>().setMode(
+                            mode,
+                          );
+                          if (!ok && context.mounted) {
+                            showStorageError(context);
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          for (final mode in ThemeMode.values)
+                            CheckedPopupMenuItem(
+                              value: mode,
+                              checked: context.read<Preferences>().mode == mode,
+                              child: Text(switch (mode) {
+                                ThemeMode.system => 'System',
+                                ThemeMode.light => 'Light',
+                                ThemeMode.dark => 'Dark',
+                              }),
+                            ),
+                        ],
+                      ),
+                      IconButton(
+                        tooltip: 'Refresh',
+                        color: Colors.white,
+                        disabledColor: Colors.white54,
+                        onPressed: state.busy ? null : state.refresh,
+                        icon: const Icon(Icons.refresh_rounded),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    'Customers',
+                    style: theme.textTheme.headlineLarge?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
